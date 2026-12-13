@@ -1,18 +1,17 @@
 
 import logging
 from pathlib import Path
-
 from langchain_community.document_loaders import PyPDFDirectoryLoader
 from langchain_community.vectorstores import Chroma
-from langchain_openai import OpenAIEmbeddings
+from langchain_openai import OpenAI, OpenAIEmbeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
+from config import EMBEDDING_MODEL, DB_PATH
+
+DATA_PATH = Path("./data/contratos")
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
-
-DATA_PATH = Path("./data/contratos")
-DB_PATH = "./data/chroma_db"
 
 
 def load_documents():
@@ -53,15 +52,17 @@ def load_documents():
         if not chunks:
             raise ValueError("No se generaron fragmentos.")
 
-        # 5. Crear embeddings
-        embeddings = OpenAIEmbeddings(
-            model="text-embedding-3-large"
+        # embbedings
+
+        embedding_model = OpenAIEmbeddings(
+            model=EMBEDDING_MODEL
         )
+
 
         # 6. Crear vectorstore y almacenar documentos
         vectorstore = Chroma.from_documents(
             documents=chunks,
-            embedding=embeddings,
+            embedding=embedding_model,
             collection_name="contratos",
             persist_directory=DB_PATH
         )
