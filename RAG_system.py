@@ -12,6 +12,7 @@ from prompts import *
 
 # @st.cache_resource
 def format_docs(docs):
+    """Agrega metadata y contexto a los chunks para facilitar la contextualizacion del llm"""
     formatted = []
 
     for i, doc in enumerate(docs,1):
@@ -30,6 +31,7 @@ def format_docs(docs):
 
 # @st.cache_resource
 def inicialize_RAG_system():
+    """Inicializa todas las funciones y parametros necesarios para que funcione le sistema RAG"""
     # vector store
     vector_store = Chroma(
         embedding_function=OpenAIEmbeddings(model=EMBEDDING_MODEL),
@@ -101,8 +103,17 @@ def query_rag(question):
 
             docs_info.append(doc_info)
 
-        return respuesta, doc_info
+        return respuesta, docs_info
     except Exception as e:
         error_m = f"Ha ocurrido un error {e}"
         return error_m, []
 
+def get_retriever_info():
+    """ obtiene informacion sobre la configuracion del retriver"""
+    return {
+            "tipo": f"{SEARCH_TYPE.upper()}",
+            "documentos": SEARCH_K,
+            "diversidad": MMR_DIVERSITY_LAMBDA,
+            "candidatos": MMR_FETCH_K,
+            "umbral": None
+    }
