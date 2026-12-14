@@ -1,0 +1,16 @@
+# RAG (LangChain)
+langchain==0.3.30
+langchain-community==0.3.31
+langchain-core==0.3.86
+langchain-openai==0.3.35
+langchain-text-splitters==0.3.11
+
+# Base vectorial y lectura de PDF
+chromadb==1.5.9
+pypdf==7.3.1
+
+# Interfaz
+streamlit==1.68.0
+
+# Pruebas (scripts/tests.py)
+openpyxl==3.1.5
