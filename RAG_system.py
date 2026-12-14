@@ -4,6 +4,7 @@ from langchain.prompts import PromptTemplate
 from langchain_core.runnables import RunnablePassthrough
 from langchain_core.output_parsers import StrOutputParser
 from langchain.retrievers.multi_query import MultiQueryRetriever
+from langchain.retrievers import EnsembleRetriever
 import streamlit as st
 
 from config import *
@@ -43,17 +44,25 @@ def inicialize_RAG_system():
     llm_query = ChatOpenAI(model=QUERY_MODEL, temperature=0)
     llm_generation = ChatOpenAI(model=GENERATION_MODEL, temperature=0)
 
-    # retriver
+    # retriver MMR
     base_retriver = vector_store.as_retriever(
+        search_type="similarity",
+        search_kwargs={"k": SEARCH_K,}
+    )
+
+    # Retriver con similitud del coseno
+
+    similarity_retriver = vector_store.as_retriever(
         search_type=SEARCH_TYPE,
-        search_kwards ={
-            "k": SEARCH_K,
-            "lambda_mult":MMR_DIVERSITY_LAMBDA,
-            "fetch_k":MMR_FETCH_K
-        }
+                search_kwargs={
+                    "k": SEARCH_K,
+                    "lambda_mult":MMR_DIVERSITY_LAMBDA,
+                    "fetch_k":MMR_FETCH_K
+                }
     )
 
     multi_query_prompt = PromptTemplate.from_template(MULTI_QUERY_PROMPT)
+
 
     # multiquery retriver
 
@@ -63,13 +72,24 @@ def inicialize_RAG_system():
         prompt=multi_query_prompt
     )
 
+    # Ensemble retriver que commbina similarity y mmr
+
+    if ENABLE_HIBRID_SEARCH: 
+        final_retriver = EnsembleRetriever(
+            retrievers=[mmr_miltitriver, similarity_retriver],
+            weights=[0.7, 0.3],
+            #similarity_threshold=SIMILARITY_THRESHOLD
+        )
+    else:
+        final_retriver= mmr_miltitriver
+
     prompt = PromptTemplate.from_template(RAG_TEMPLATE)
 
     
 
     rag_chain = (
         {
-            "context": mmr_miltitriver | format_docs,
+            "context": final_retriver | format_docs,
             "question": RunnablePassthrough()
         }
         | prompt 
@@ -98,7 +118,8 @@ def query_rag(question):
             doc_info = {
                 "fragmento": i,
                 "contenido": doc.page_content[:1000] + "..." if len(doc.page_content)>1000 else doc.page_content,
-                "documento": doc.metadata.get("source", "no found")
+                "fuente": doc.metadata.get("source", "not found").split("\\")[-1],
+                "pagina": doc.metadata.get("page_label", "not found")
             }
 
             docs_info.append(doc_info)
@@ -111,9 +132,9 @@ def query_rag(question):
 def get_retriever_info():
     """ obtiene informacion sobre la configuracion del retriver"""
     return {
-            "tipo": f"{SEARCH_TYPE.upper()}",
+            "tipo": f"{SEARCH_TYPE.upper()} + Multiretriver" + ("+ Hybrid" if ENABLE_HIBRID_SEARCH else ""),
             "documentos": SEARCH_K,
             "diversidad": MMR_DIVERSITY_LAMBDA,
             "candidatos": MMR_FETCH_K,
-            "umbral": None
+            "umbral": SIMILARITY_THRESHOLD if ENABLE_HIBRID_SEARCH else "N/A"
     }
